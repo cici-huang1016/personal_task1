@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>地块信息展示</title>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+    }
+    #root {
+      width: 100%;
+      height: 100vh;
+    }
+    .app-container {
+      display: flex;
+      width: 100%;
+      height: 100%;
+    }
+    .map-container {
+      flex: 1;
+      background-color: #f0f0f0;
+      position: relative;
+    }
+    .info-container {
+      width: 300px;
+      background-color: white;
+      padding: 20px;
+    }
+    .plot-area {
+      position: absolute;
+      width: 50px;
+      height: 50px;
+      background-color: rgba(255, 0, 0, 0.2);
+      border: 1px solid red;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    // 从本地存储加载数据
+    const loadDataFromLocalStorage = () => {
+      const storedData = localStorage.getItem('plotData');
+      if (storedData) {
+        try {
+          return JSON.parse(storedData);
+        } catch (error) {
+          console.error('解析本地存储数据失败:', error);
+        }
+      }
+      // 默认数据
+      return {
+        1: { name: '地块1', description: '地块1的描述', safetyStatus: '良好', riskImage: '' },
+        2: { name: '地块2', description: '地块2的描述', safetyStatus: '一般', riskImage: '' },
+        3: { name: '地块3', description: '地块3的描述', safetyStatus: '较差', riskImage: '' }
+      };
+    };
+
+    function App() {
+      const [selectedPlot, setSelectedPlot] = React.useState(null);
+      const [plotData, setPlotData] = React.useState(loadDataFromLocalStorage());
+
+      // 监听本地存储变化，实时更新数据
+      React.useEffect(() => {
+        const handleStorageChange = () => {
+          const newData = loadDataFromLocalStorage();
+          setPlotData(newData);
+          // 如果当前选中的地块在新数据中，更新选中地块
+          if (selectedPlot) {
+            const plotId = Object.keys(newData).find(id => newData[id].name === selectedPlot.name);
+            if (plotId) {
+              setSelectedPlot(newData[plotId]);
+            }
+          }
+        };
+
+        window.addEventListener('storage', handleStorageChange);
+        return () => window.removeEventListener('storage', handleStorageChange);
+      }, [selectedPlot]);
+
+      const plotCoordinates = {
+        1: { x: 100, y: 100 },
+        2: { x: 200, y: 100 },
+        3: { x: 150, y: 200 }
+      };
+
+      const handlePlotClick = (plotId) => {
+        setSelectedPlot(plotData[plotId]);
+      };
+
+      return React.createElement('div', { className: 'app-container' }, [
+        React.createElement('div', { className: 'map-container' }, [
+          Object.entries(plotCoordinates).map(([id, coords]) => (
+            React.createElement('div', {
+              key: id,
+              className: 'plot-area',
+              style: { left: coords.x, top: coords.y },
+              onClick: () => handlePlotClick(id)
+            })
+          ))
+        ]),
+        React.createElement('div', { className: 'info-container' }, [
+          React.createElement('h2', null, '地块信息'),
+          selectedPlot ? (
+            React.createElement('div', null, [
+              React.createElement('h3', null, selectedPlot.name),
+              React.createElement('p', null, selectedPlot.description),
+              React.createElement('p', null, `安全管理情况: ${selectedPlot.safetyStatus}`),
+              selectedPlot.riskImage && React.createElement('img', {
+                src: selectedPlot.riskImage,
+                alt: `${selectedPlot.name}风险四色图`,
+                style: { maxWidth: '100%', maxHeight: '150px', marginTop: '10px', borderRadius: '4px' }
+              })
+            ])
+          ) : (
+            React.createElement('p', null, '请点击地块查看信息')
+          )
+        ])
+      ]);
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(
+      React.createElement(React.StrictMode, null, React.createElement(App))
+    );
+  </script>
+</body>
+</html>
