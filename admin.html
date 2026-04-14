@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>地块信息管理后台</title>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      padding: 20px;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    h1 {
+      text-align: center;
+    }
+    .plot-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 20px;
+    }
+    .plot-card {
+      background-color: white;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+    .btn {
+      padding: 8px 16px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      margin-right: 10px;
+    }
+    .add-btn {
+      background-color: #2196F3;
+      color: white;
+      margin-bottom: 20px;
+    }
+    .edit-btn {
+      background-color: #4CAF50;
+      color: white;
+    }
+    .delete-btn {
+      background-color: #f44336;
+      color: white;
+    }
+    
+    /* 模态窗口样式 */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: rgba(0, 0, 0, 0.5);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+    }
+    
+    .modal-content {
+      background-color: white;
+      padding: 30px;
+      border-radius: 8px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+      width: 90%;
+      max-width: 600px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #e0e0e0;
+    }
+    
+    .modal-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+    }
+    
+    .close-btn {
+      background: none;
+      border: none;
+      font-size: 24px;
+      cursor: pointer;
+      color: #999;
+    }
+    
+    .form-group {
+      margin-bottom: 20px;
+    }
+    
+    .form-label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 500;
+      color: #333;
+    }
+    
+    .form-input {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+    
+    .form-textarea {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 14px;
+      resize: vertical;
+      min-height: 100px;
+    }
+    
+    .form-select {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+    
+    .form-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 30px;
+      padding-top: 20px;
+      border-top: 1px solid #e0e0e0;
+    }
+    
+    .error-message {
+      color: #f44336;
+      font-size: 12px;
+      margin-top: 5px;
+    }
+    
+    .required {
+      color: #f44336;
+      margin-left: 4px;
+    }
+    
+    /* 图片上传样式 */
+    .image-upload {
+      border: 2px dashed #ddd;
+      border-radius: 4px;
+      padding: 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+    
+    .image-upload:hover {
+      border-color: #4CAF50;
+      background-color: #f9f9f9;
+    }
+    
+    .image-upload input[type="file"] {
+      display: none;
+    }
+    
+    .image-preview {
+      margin-top: 10px;
+    }
+    
+    .preview-image {
+      max-width: 100%;
+      max-height: 200px;
+      border-radius: 4px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+    
+    /* 提示信息样式 */
+    .toast {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      padding: 15px 20px;
+      border-radius: 4px;
+      color: white;
+      font-size: 14px;
+      z-index: 2000;
+      animation: slideIn 0.3s ease-out;
+    }
+    
+    .toast-success {
+      background-color: #4CAF50;
+    }
+    
+    .toast-error {
+      background-color: #f44336;
+    }
+    
+    @keyframes slideIn {
+      from {
+        transform: translateX(100%);
+        opacity: 0;
+      }
+      to {
+        transform: translateX(0);
+        opacity: 1;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    // 从本地存储加载数据
+    const loadDataFromLocalStorage = () => {
+      const storedData = localStorage.getItem('plotData');
+      if (storedData) {
+        try {
+          return JSON.parse(storedData);
+        } catch (error) {
+          console.error('解析本地存储数据失败:', error);
+        }
+      }
+      // 默认数据
+      return {
+        1: { name: '地块1', description: '地块1的描述', safetyStatus: '良好', riskImage: '' },
+        2: { name: '地块2', description: '地块2的描述', safetyStatus: '一般', riskImage: '' },
+        3: { name: '地块3', description: '地块3的描述', safetyStatus: '较差', riskImage: '' }
+      };
+    };
+
+    function AdminApp() {
+      const [plotData, setPlotData] = React.useState(loadDataFromLocalStorage());
+      
+      // 监听本地存储变化，实时更新数据
+      React.useEffect(() => {
+        const handleStorageChange = () => {
+          setPlotData(loadDataFromLocalStorage());
+        };
+
+        window.addEventListener('storage', handleStorageChange);
+        return () => window.removeEventListener('storage', handleStorageChange);
+      }, []);
+      const [showModal, setShowModal] = React.useState(false);
+      const [currentPlotId, setCurrentPlotId] = React.useState(null);
+      const [formData, setFormData] = React.useState({ name: '', description: '', safetyStatus: '', riskImage: '' });
+      const [errors, setErrors] = React.useState({});
+      const [toast, setToast] = React.useState({ show: false, message: '', type: 'success' });
+
+      // 打开模态窗口
+      const handleAddPlot = () => {
+        setCurrentPlotId(null);
+        setFormData({ name: '', description: '', safetyStatus: '', riskImage: '' });
+        setErrors({});
+        setShowModal(true);
+      };
+
+      // 编辑地块
+      const handleEditPlot = (plotId) => {
+        const plot = plotData[plotId];
+        setCurrentPlotId(plotId);
+        setFormData({
+          name: plot.name,
+          description: plot.description,
+          safetyStatus: plot.safetyStatus,
+          riskImage: plot.riskImage
+        });
+        setErrors({});
+        setShowModal(true);
+      };
+
+      // 删除地块
+      const handleDeletePlot = (plotId) => {
+        if (window.confirm('确定要删除这个地块吗？')) {
+          const updatedData = { ...plotData };
+          delete updatedData[plotId];
+          // 保存到本地存储
+          localStorage.setItem('plotData', JSON.stringify(updatedData));
+          setPlotData(updatedData);
+          showToast('删除成功', 'success');
+        }
+      };
+
+      // 关闭模态窗口
+      const handleCloseModal = () => {
+        setShowModal(false);
+      };
+
+      // 处理表单输入变化
+      const handleInputChange = (e) => {
+        const { name, value } = e.target;
+        setFormData(prev => ({ ...prev, [name]: value }));
+        
+        // 实时验证
+        if (name === 'name' && !value) {
+          setErrors(prev => ({ ...prev, name: '地块儿名称不能为空' }));
+        } else if (name === 'name' && value) {
+          setErrors(prev => ({ ...prev, name: '' }));
+        }
+        
+        if (name === 'description' && !value) {
+          setErrors(prev => ({ ...prev, description: '基本信息不能为空' }));
+        } else if (name === 'description' && value) {
+          setErrors(prev => ({ ...prev, description: '' }));
+        }
+        
+        if (name === 'safetyStatus' && !value) {
+          setErrors(prev => ({ ...prev, safetyStatus: '安全管理情况不能为空' }));
+        } else if (name === 'safetyStatus' && value) {
+          setErrors(prev => ({ ...prev, safetyStatus: '' }));
+        }
+      };
+
+      // 处理图片上传
+      const handleImageUpload = (e) => {
+        const file = e.target.files[0];
+        if (file) {
+          // 检查文件类型
+          const allowedTypes = ['image/jpeg', 'image/png'];
+          if (!allowedTypes.includes(file.type)) {
+            setErrors(prev => ({ ...prev, riskImage: '只支持JPG和PNG格式' }));
+            return;
+          }
+          
+          // 检查文件大小
+          if (file.size > 5 * 1024 * 1024) {
+            setErrors(prev => ({ ...prev, riskImage: '文件大小不能超过5MB' }));
+            return;
+          }
+          
+          // 创建预览URL
+          const reader = new FileReader();
+          reader.onload = (event) => {
+            setFormData(prev => ({ ...prev, riskImage: event.target.result }));
+            setErrors(prev => ({ ...prev, riskImage: '' }));
+          };
+          reader.readAsDataURL(file);
+        }
+      };
+
+      // 表单验证
+      const validateForm = () => {
+        const newErrors = {};
+        if (!formData.name) newErrors.name = '地块儿名称不能为空';
+        if (!formData.description) newErrors.description = '基本信息不能为空';
+        if (!formData.safetyStatus) newErrors.safetyStatus = '安全管理情况不能为空';
+        setErrors(newErrors);
+        return Object.keys(newErrors).length === 0;
+      };
+
+      // 保存表单
+      const handleSave = () => {
+        if (validateForm()) {
+          // 模拟API提交
+          setTimeout(() => {
+            const updatedData = { ...plotData };
+            if (currentPlotId) {
+              // 编辑现有地块
+              updatedData[currentPlotId] = formData;
+            } else {
+              // 新增地块
+              const newId = Date.now().toString();
+              updatedData[newId] = formData;
+            }
+            // 保存到本地存储，确保数据持久化
+            localStorage.setItem('plotData', JSON.stringify(updatedData));
+            setPlotData(updatedData);
+            setShowModal(false);
+            showToast(currentPlotId ? '编辑成功' : '新增成功', 'success');
+          }, 500);
+        }
+      };
+
+      // 显示提示信息
+      const showToast = (message, type) => {
+        setToast({ show: true, message, type });
+        setTimeout(() => {
+          setToast({ show: false, message: '', type: 'success' });
+        }, 3000);
+      };
+
+      return React.createElement('div', { className: 'container' }, [
+        React.createElement('h1', null, '地块信息管理后台'),
+        React.createElement('button', {
+          className: 'btn add-btn',
+          onClick: handleAddPlot
+        }, '添加新地块'),
+        React.createElement('div', { className: 'plot-list' },
+          Object.entries(plotData).map(([id, plot]) => (
+            React.createElement('div', { key: id, className: 'plot-card' }, [
+              React.createElement('h2', null, plot.name),
+              React.createElement('div', { className: 'plot-description' }, plot.description),
+              React.createElement('div', { className: 'plot-description' }, `安全管理情况: ${plot.safetyStatus}`),
+              plot.riskImage && React.createElement('img', {
+                src: plot.riskImage,
+                alt: `${plot.name}风险四色图`,
+                style: { maxWidth: '100%', maxHeight: '150px', marginTop: '10px', borderRadius: '4px' }
+              }),
+              React.createElement('div', { className: 'action-buttons' }, [
+                React.createElement('button', {
+                  className: 'btn edit-btn',
+                  onClick: () => handleEditPlot(id)
+                }, '编辑'),
+                React.createElement('button', {
+                  className: 'btn delete-btn',
+                  onClick: () => handleDeletePlot(id)
+                }, '删除')
+              ])
+            ])
+          ))
+        ),
+        
+        // 模态窗口
+        showModal && React.createElement('div', { className: 'modal-overlay', onClick: handleCloseModal }, [
+          React.createElement('div', { className: 'modal-content', onClick: (e) => e.stopPropagation() }, [
+            React.createElement('div', { className: 'modal-header' }, [
+              React.createElement('h2', { className: 'modal-title' }, currentPlotId ? '编辑地块' : '新增地块'),
+              React.createElement('button', { className: 'close-btn', onClick: handleCloseModal }, '×')
+            ]),
+            
+            // 表单
+            React.createElement('form', null, [
+              // 地块儿名称
+              React.createElement('div', { className: 'form-group' }, [
+                React.createElement('label', { className: 'form-label' }, [
+                  '地块儿名称',
+                  React.createElement('span', { className: 'required' }, '*')
+                ]),
+                React.createElement('input', {
+                  type: 'text',
+                  name: 'name',
+                  value: formData.name,
+                  onChange: handleInputChange,
+                  className: 'form-input'
+                }),
+                errors.name && React.createElement('div', { className: 'error-message' }, errors.name)
+              ]),
+              
+              // 基本信息
+              React.createElement('div', { className: 'form-group' }, [
+                React.createElement('label', { className: 'form-label' }, [
+                  '基本信息',
+                  React.createElement('span', { className: 'required' }, '*')
+                ]),
+                React.createElement('textarea', {
+                  name: 'description',
+                  value: formData.description,
+                  onChange: handleInputChange,
+                  className: 'form-textarea'
+                }),
+                errors.description && React.createElement('div', { className: 'error-message' }, errors.description)
+              ]),
+              
+              // 安全管理情况
+              React.createElement('div', { className: 'form-group' }, [
+                React.createElement('label', { className: 'form-label' }, [
+                  '安全管理情况',
+                  React.createElement('span', { className: 'required' }, '*')
+                ]),
+                React.createElement('select', {
+                  name: 'safetyStatus',
+                  value: formData.safetyStatus,
+                  onChange: handleInputChange,
+                  className: 'form-select'
+                }, [
+                  React.createElement('option', { value: '' }, '请选择'),
+                  React.createElement('option', { value: '良好' }, '良好'),
+                  React.createElement('option', { value: '一般' }, '一般'),
+                  React.createElement('option', { value: '较差' }, '较差'),
+                  React.createElement('option', { value: '差' }, '差')
+                ]),
+                errors.safetyStatus && React.createElement('div', { className: 'error-message' }, errors.safetyStatus)
+              ]),
+              
+              // 风险四色图
+              React.createElement('div', { className: 'form-group' }, [
+                React.createElement('label', { className: 'form-label' }, '风险四色图'),
+                React.createElement('div', { className: 'image-upload' }, [
+                  React.createElement('input', {
+                    type: 'file',
+                    id: 'riskImage',
+                    accept: 'image/jpeg,image/png',
+                    onChange: handleImageUpload
+                  }),
+                  React.createElement('label', { htmlFor: 'riskImage' }, formData.riskImage ? '✓ 已上传图片' : '点击上传图片 (JPG/PNG, 最大5MB)')
+                ]),
+                formData.riskImage && React.createElement('div', { className: 'image-preview' }, [
+                  React.createElement('img', {
+                    src: formData.riskImage,
+                    alt: '风险四色图预览',
+                    className: 'preview-image',
+                    style: { maxWidth: '100%', maxHeight: '200px', display: 'block', margin: '10px 0' }
+                  })
+                ]),
+                errors.riskImage && React.createElement('div', { className: 'error-message' }, errors.riskImage)
+              ]),
+              
+              // 表单按钮
+              React.createElement('div', { className: 'form-actions' }, [
+                React.createElement('button', {
+                  type: 'button',
+                  className: 'btn delete-btn',
+                  onClick: handleCloseModal
+                }, '取消'),
+                React.createElement('button', {
+                  type: 'button',
+                  className: 'btn edit-btn',
+                  onClick: handleSave
+                }, '保存')
+              ])
+            ])
+          ])
+        ]),
+        
+        // 提示信息
+        toast.show && React.createElement('div', {
+          className: `toast toast-${toast.type}`
+        }, toast.message)
+      ]);
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(
+      React.createElement(React.StrictMode, null, React.createElement(AdminApp))
+    );
+  </script>
+</body>
+</html>
